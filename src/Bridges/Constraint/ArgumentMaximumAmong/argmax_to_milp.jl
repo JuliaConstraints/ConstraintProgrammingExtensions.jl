@@ -37,6 +37,7 @@ function MOIBC.bridge_constraint(
     f::MOI.VectorAffineFunction{T},
     s::CP.ArgumentMaximumAmong,
 ) where {T}
+    T <: Real || throw(ArgumentError("the argument extremum bridge requires real coefficients"))
     f_scalars = MOIU.scalarize(f)
     dim = MOI.output_dimension(f)
     n_array = dim - 1
@@ -51,13 +52,10 @@ function MOIBC.bridge_constraint(
     # New variables.
     vars, vars_bin = MOI.add_constrained_variables(model, [MOI.ZeroOne() for _ in 1:n_array])
 
-    #= if T <: Bool
-        var_max, var_max_con = MOI.add_constrained_variable(model, MOI.ZeroOne())
-    else =#if T <: Integer
-        var_max, var_max_con = MOI.add_constrained_variable(model, MOI.Integer())
-    elseif T <: Real
-        var_max = MOI.add_variable(model)
-        var_max_con = nothing
+    var_max, var_max_con = if T <: Integer
+        MOI.add_constrained_variable(model, MOI.Integer())
+    else
+        MOI.add_variable(model), nothing
     end
 
     # The maximum is at least every other value.
@@ -109,7 +107,7 @@ function MOI.supports_constraint(
     ::Union{Type{MOI.VectorOfVariables}, Type{MOI.VectorAffineFunction{T}}},
     ::Type{CP.ArgumentMaximumAmong},
 ) where {T}
-    return true
+    return T <: Real
 end
 
 function MOIB.added_constrained_variable_types(::Type{ArgumentMaximumAmong2MILPBridge{T}}) where {T} # Bool and Real

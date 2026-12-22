@@ -19,9 +19,9 @@ quantity of bridges, i.e. reformulations of constraints, to bridge the gap
 when a solver does not support a specific constraint. In particular, the set 
 of bridges should make it possible to transform any CP model into a MIP model.
 
-Currently, the following solvers are using this interface: 
+Examples of solver interfaces that use these sets include
 
-* [Chuffed.jl](https://github.com/JuliaConstraints/Chuffed.jl), wrapper for the open-source [Chuffed](https://github.com/chuffed/chuffed) solver
+* [CBLS.jl](https://github.com/JuliaConstraints/CBLS.jl), a MathOptInterface adapter for LocalSearchSolvers.jl
 * [ConstraintSolver.jl](https://github.com/Wikunia/ConstraintSolver.jl), a native Julia open-source solver
 * [CPLEXCP.jl](https://github.com/JuliaConstraints/CPLEXCP.jl), wrapper for the commercial [CPLEX CP Optimizer](https://www.ibm.com/analytics/cplex-cp-optimizer) solver
 

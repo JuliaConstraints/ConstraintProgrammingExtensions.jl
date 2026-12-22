@@ -371,7 +371,7 @@ end
 
 # Solvers tend not to agree on the name of this one... "Inverse" is the most common one, though.
 #     https://sofdem.github.io/gccat/gccat/Cinverse.html
-# - inverse: CPLEX, MiniZinc, GCC, CHIP
+# - inverse: CPLEX, GCC, CHIP
 # - inverseChanneling: Choco
 # - channel: Gecode
 # - assignment: SICStus

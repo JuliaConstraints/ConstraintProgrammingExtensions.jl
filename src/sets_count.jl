@@ -225,12 +225,28 @@ function MOI.supports_constraint(o::MOI.AbstractOptimizer, f::MOI.AbstractVector
     return MOI.supports_constraint(o, f, s, Val(CVT), Val(CVCT))
 end
 
+function MOI.supports_constraint(o::MOI.AbstractOptimizer, f::MOI.AbstractVectorFunction,
+    s::Type{GlobalCardinality{CVT, CVCT, T}}, ::Val{CVT}, ::Val{CVCT}) where {CVT, CVCT, T <: Real}
+    return MOI.supports_constraint(o, typeof(f), s)
+end
+
+function MOI.supports_constraint(o::MOI.AbstractOptimizer, f::MOI.AbstractVectorFunction,
+    s::Type{<:GlobalCardinality}, ::Val)
+    return MOI.supports_constraint(o, typeof(f), s)
+end
+
 function MOI.supports_constraint(o::MOI.AbstractOptimizer, f::MOI.AbstractVectorFunction, s::Type{GlobalCardinality{CVT, OPEN_COUNTED_VALUES, T}}, ::Val{CVT}, ::Val{OPEN_COUNTED_VALUES}) where {CVT, T <: Real}
     return MOI.supports_constraint(o, f, s, Val(CVT))
 end
 
 function MOI.supports_constraint(o::MOI.AbstractOptimizer, f::MOI.AbstractVectorFunction, s::Type{GlobalCardinality{FIXED_COUNTED_VALUES, CVCT, T}}, ::Val{FIXED_COUNTED_VALUES}, ::Val{CVCT}) where {CVCT, T <: Real}
     return MOI.supports_constraint(o, f, s, Val(CVCT))
+end
+
+function MOI.supports_constraint(o::MOI.AbstractOptimizer, f::MOI.AbstractVectorFunction,
+    s::Type{GlobalCardinalityFixedOpen{T}}, ::Val{FIXED_COUNTED_VALUES},
+    ::Val{OPEN_COUNTED_VALUES}) where {T <: Real}
+    return MOI.supports_constraint(o, typeof(f), s)
 end
 
 """

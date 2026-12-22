@@ -18,6 +18,13 @@ include("AllEqual/alleq_to_eq.jl")
 const AllEqual2EqualTo{T, OT <: MOI.ModelLike} =
     MOIBC.SingleBridgeOptimizer{AllEqual2EqualToBridge{T}, OT}
 
+include("xcsp3_instantiation.jl")
+include("xcsp3_comparison.jl")
+include("xcsp3_slide.jl")
+include("xcsp3_cardinality.jl")
+include("xcsp3_distribute.jl")
+include("xcsp3_table.jl")
+
 include("ArgumentMaximumAmong/argmax_to_milp.jl")
 const ArgumentMaximumAmong2MILP{T, OT <: MOI.ModelLike} =
     MOIBC.SingleBridgeOptimizer{ArgumentMaximumAmong2MILPBridge{T}, OT}
@@ -77,6 +84,7 @@ const DifferentFrom2PseudoMILP{T, OT <: MOI.ModelLike} =
     MOIBC.SingleBridgeOptimizer{DifferentFrom2PseudoMILPBridge{T}, OT}
 
 include("DifferentFrom_Indicator/neq_indicator_to_pseudolp.jl")
+include("DifferentFrom_Indicator/neq_indicator_split.jl")
 const Indicator0DifferentFrom2PseudoMILP{T, OT <: MOI.ModelLike} =
     MOIBC.SingleBridgeOptimizer{IndicatorDifferentFrom2PseudoMILPBridge{T, MOI.ACTIVATE_ON_ZERO}, OT}
 const Indicator1DifferentFrom2PseudoMILP{T, OT <: MOI.ModelLike} =
@@ -304,6 +312,14 @@ function add_all_set_bridges(bridged_model, ::Type{T}) where {T}
     MOIB.add_bridge(bridged_model, AllDifferentExceptConstants2ConjunctionDisjunctionBridge{T})
     MOIB.add_bridge(bridged_model, AllDifferentExceptConstants2ReificationBridge{T})
     MOIB.add_bridge(bridged_model, AllEqual2EqualToBridge{T})
+    MOIB.add_bridge(bridged_model, XCSP3InstantiationBridge{T})
+    MOIB.add_bridge(bridged_model, XCSP3AllEqualBridge{T})
+    MOIB.add_bridge(bridged_model, XCSP3AllDifferentBridge{T})
+    MOIB.add_bridge(bridged_model, XCSP3SlideBridge{T})
+    MOIB.add_bridge(bridged_model, XCSP3CardinalityBridge{T})
+    MOIB.add_bridge(bridged_model, XCSP3DistributeBridge{T})
+    MOIB.add_bridge(bridged_model, XCSP3TableBridge{T})
+    MOIB.add_bridge(bridged_model, XCSP3ShortTableBridge{T})
     MOIB.add_bridge(bridged_model, ArgumentMaximumAmong2MILPBridge{T})
     MOIB.add_bridge(bridged_model, ArgumentMinimumAmong2MILPBridge{T})
     MOIB.add_bridge(bridged_model, BinPacking2MILPBridge{T})
@@ -320,8 +336,12 @@ function add_all_set_bridges(bridged_model, ::Type{T}) where {T}
     MOIB.add_bridge(bridged_model, CountCompare2CountBridge{T})
     MOIB.add_bridge(bridged_model, Decreasing2LPBridge{T})
     MOIB.add_bridge(bridged_model, DifferentFrom2PseudoMILPBridge{T})
-    MOIB.add_bridge(bridged_model, IndicatorDifferentFrom2PseudoMILPBridge{T, MOI.ACTIVATE_ON_ZERO})
-    MOIB.add_bridge(bridged_model, IndicatorDifferentFrom2PseudoMILPBridge{T, MOI.ACTIVATE_ON_ONE})
+    for activation in (MOI.ACTIVATE_ON_ZERO, MOI.ACTIVATE_ON_ONE)
+        MOIB.add_bridge(bridged_model, IndicatorDifferentFrom2PseudoMILPBridge{T,activation})
+        if T <: Signed
+            MOIB.add_bridge(bridged_model, IndicatorIntegerDifferentFromSplitBridge{T,activation})
+        end
+    end
     MOIB.add_bridge(bridged_model, ReificationDifferentFrom2IndicatorBridge{T})
     MOIB.add_bridge(bridged_model, ReificationDifferentFrom2MILPBridge{T})
     MOIB.add_bridge(bridged_model, Disjunction2ReificationBridge{T})

@@ -45,13 +45,20 @@ function MOIBC.bridge_constraint(
         for i in 1:s.dimension
     ]
 
-    con_sum = MOI.add_constraint(
+    con_sum = MOIU.normalize_and_add_constraint(
         model, 
         sum(one(T) .* vars) - f_scalars[1],
         MOI.EqualTo(zero(T))
     )
 
     return Count2ReificationBridge(vars, vars_bin, cons, con_sum)
+end
+
+function MOI.delete(model::MOI.ModelLike, bridge::Count2ReificationBridge)
+    MOI.delete(model, bridge.cons)
+    MOI.delete(model, bridge.con_sum)
+    MOI.delete(model, bridge.vars)
+    return
 end
 
 function MOI.supports_constraint(

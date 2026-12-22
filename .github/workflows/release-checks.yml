@@ -1,0 +1,37 @@
+name: Release checks
+on:
+  push:
+    branches: [feature-github-sync-v1]
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        julia: ['1.10', '1.12', '1.13']
+    env:
+      JULIA_NUM_THREADS: '2'
+      JULIA_NUM_PRECOMPILE_TASKS: '2'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: ${{ matrix.julia }}
+      - uses: julia-actions/cache@v2
+      - name: Test release candidate
+        shell: julia --startup-file=no --project=@temp {0}
+        run: |
+          using Pkg, TOML
+          project = TOML.parsefile("Project.toml")
+          @assert VersionNumber(project["version"]) == v"0.8.1"
+          Pkg.develop(path=pwd())
+          Pkg.test(project["name"]; coverage=true)

@@ -11,6 +11,8 @@ include("moi_traits.jl")
 
 # Actual content.
 include("sets.jl") # Most sets.
+include("sets_xcsp3.jl") # Provisional exact-XCSP3 semantic carriers.
+include("sets_xcsp3_core.jl")
 include("sets_combinatorial.jl") # Sets related to typical combinatorial problems.
 include("sets_combinatorial_binpacking.jl")
 include("sets_combinatorial_knapsack.jl")
@@ -21,6 +23,10 @@ include("sets_strictly.jl") # Strictly is defined for many of the above sets (se
 include("sets_scheduling.jl") # Sets related to scheduling.
 include("sets_graph.jl") # Sets that work on graphs.
 include("sets_reification.jl") # Sets that rely on the concept of reification (also called logical constraints).
+
+# Stable cross-frontend identities; kept independent from solver bridge implementations.
+include("semantic.jl")
+export semantic_id, semantic_variant, semantic_version
 
 include("Bridges/Bridges.jl")
 include("Test/Test.jl")

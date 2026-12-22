@@ -3,8 +3,8 @@ Bridges `MOI.Indicator{A, CP.DifferentFrom}` to linear constraints
 (including, possibly, strict inequalities). This constraint adds one variable
 to store the absolute value of the difference, and uses it for the indicator.
 
-For `AbstractFloat` arguments (like `Float64`): equivalent to abs(x) > 0.0, i.e.
-a `Strictly(GreaterThan(0.0))`.
+The real-valued path requires a strict indicator. The unit-gap shortcut for
+integer coefficients additionally requires integer-constrained variables.
 """
 struct IndicatorDifferentFrom2PseudoMILPBridge{T <: Real, A} <: MOIBC.AbstractBridge
     var_abs::Union{Nothing, MOI.VariableIndex}
@@ -37,6 +37,7 @@ function MOIBC.bridge_constraint(
     s::MOI.Indicator{A, CP.DifferentFrom{T}},
 ) where {T <: Real, A}
     f_scalars = MOIU.scalarize(f)
+    difference = _indicator_difference(f_scalars[2], s.set.value)
 
     # Add the absolute value.
     var_abs = MOI.add_variable(model)
@@ -47,7 +48,7 @@ function MOIBC.bridge_constraint(
                 [MOI.ScalarAffineTerm(one(T), var_abs)], 
                 zero(T),
             ), 
-            f_scalars[2] - s.set.value,
+            difference,
         ]),
         CP.AbsoluteValue(),
     )
@@ -75,12 +76,16 @@ function MOIBC.bridge_constraint(
     s::MOI.Indicator{A, CP.DifferentFrom{T}},
 ) where {T <: Integer, A}
     f_scalars = MOIU.scalarize(f)
+    expression = MOIU.canonical(f_scalars[2])
+    all(term -> _indicator_integer_variable(model, term.variable), expression.terms) ||
+        throw(ArgumentError("the integer disequality bridge needs an integer-valued affine expression"))
+    difference = _indicator_difference(expression, s.set.value)
 
     # Add the absolute value.
     var_abs = MOI.add_variable(model)
     con_abs = MOI.add_constraint(
         model, 
-        MOIU.vectorize([one(T) * var_abs, f_scalars[2] - s.set.value]),
+        MOIU.vectorize([one(T) * var_abs, difference]),
         CP.AbsoluteValue(),
     )
 
@@ -98,6 +103,21 @@ function MOIBC.bridge_constraint(
     )
 
     return IndicatorDifferentFrom2PseudoMILPBridge{T, A}(var_abs, con_abs, con_indic)
+end
+
+function _indicator_integer_variable(model, variable)
+    return MOI.is_valid(model, MOI.ConstraintIndex{MOI.VariableIndex,MOI.Integer}(variable.value)) ||
+        MOI.is_valid(model, MOI.ConstraintIndex{MOI.VariableIndex,MOI.ZeroOne}(variable.value))
+end
+
+function _indicator_difference(expression, value)
+    isfinite(expression.constant) && isfinite(value) ||
+        throw(ArgumentError("the disequality offset must be finite"))
+    exact = Rational{BigInt}(expression.constant) - Rational{BigInt}(value)
+    difference = expression - value
+    difference.constant == exact ||
+        throw(ArgumentError("the disequality offset is not exactly representable"))
+    return difference
 end
 
 function MOIBC.bridge_constraint(
@@ -129,10 +149,10 @@ function MOIB.added_constrained_variable_types(::Type{IndicatorDifferentFrom2Pse
     return Tuple{Type}[]
 end
 
-function MOIB.added_constraint_types(::Type{IndicatorDifferentFrom2PseudoMILPBridge{T, A}}) where {T <: AbstractFloat, A}
+function MOIB.added_constraint_types(::Type{IndicatorDifferentFrom2PseudoMILPBridge{T, A}}) where {T <: Real, A}
     return [
         (MOI.VectorAffineFunction{T}, CP.AbsoluteValue),
-        (MOI.VectorAffineFunction{T}, MOI.Indicator{A, CP.Strictly{MOI.GreaterThan{T}}}),
+        (MOI.VectorAffineFunction{T}, MOI.Indicator{A, CP.Strictly{MOI.GreaterThan{T},T}}),
     ]
 end
 
@@ -176,18 +196,16 @@ function MOI.get(
 end
 
 function MOI.get(
-    ::IndicatorDifferentFrom2PseudoMILPBridge{T, A},
-    ::MOI.NumberOfConstraints{
-        MOI.VectorAffineFunction{T}, MOI.Indicator{A, CP.Strictly{MOI.GreaterThan{T}}},
-    },
-) where {T <: AbstractFloat, A}
-    return 1
+    b::IndicatorDifferentFrom2PseudoMILPBridge{T,A},
+    ::MOI.NumberOfConstraints{MOI.VectorAffineFunction{T},MOI.Indicator{A,CP.Strictly{MOI.GreaterThan{T},T}}},
+) where {T<:Real,A}
+    return Int(b.con_indic isa MOI.ConstraintIndex{MOI.VectorAffineFunction{T},MOI.Indicator{A,CP.Strictly{MOI.GreaterThan{T},T}}})
 end
 
 function MOI.get(
     ::IndicatorDifferentFrom2PseudoMILPBridge{T, A},
     ::MOI.NumberOfConstraints{
-        MOI.VectorAffineFunction{T}, MOI.Indicator{A, CP.Strictly{MOI.GreaterThan{T}}},
+        MOI.VectorAffineFunction{T}, MOI.Indicator{A, MOI.GreaterThan{T}},
     },
 ) where {T <: Real, A}
     return 0
@@ -198,16 +216,7 @@ function MOI.get(
     ::MOI.NumberOfConstraints{
         MOI.VectorAffineFunction{T}, MOI.Indicator{A, MOI.GreaterThan{T}},
     },
-) where {T <: AbstractFloat, A}
-    return 0
-end
-
-function MOI.get(
-    ::IndicatorDifferentFrom2PseudoMILPBridge{T, A},
-    ::MOI.NumberOfConstraints{
-        MOI.VectorAffineFunction{T}, MOI.Indicator{A, MOI.GreaterThan{T}},
-    },
-) where {T <: Real, A}
+) where {T <: Integer, A}
     return 1
 end
 
@@ -242,7 +251,16 @@ function MOI.get(
     b::IndicatorDifferentFrom2PseudoMILPBridge{T, A},
     ::MOI.ListOfVariableIndices,
 ) where {T <: Real, A}
-    return [b.var_abs]
+    return isnothing(b.var_abs) ? MOI.VariableIndex[] : [b.var_abs]
+end
+
+function MOI.delete(model::MOI.ModelLike, b::IndicatorDifferentFrom2PseudoMILPBridge)
+    MOI.delete(model, b.con_indic)
+    if !isnothing(b.var_abs)
+        MOI.delete(model, b.con_abs)
+        MOI.delete(model, b.var_abs)
+    end
+    return
 end
 
 function MOI.get(
@@ -257,7 +275,7 @@ end
 function MOI.get(
     b::IndicatorDifferentFrom2PseudoMILPBridge{T, A},
     ::MOI.ListOfConstraintIndices{
-        MOI.VectorAffineFunction{T}, MOI.Indicator{A, CP.Strictly{MOI.GreaterThan{T}}},
+        MOI.VectorAffineFunction{T}, MOI.Indicator{A, CP.Strictly{MOI.GreaterThan{T},T}},
     },
 ) where {T <: Real, A}
     return [b.con_indic]

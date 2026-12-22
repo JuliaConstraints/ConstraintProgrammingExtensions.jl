@@ -47,7 +47,7 @@ function MOIBC.bridge_constraint(
     f_scalars = MOIU.scalarize(f)
     # dim = MOI.output_dimension(f) # TODO: remove everywhere
 
-    values = collect(s.k)
+    values = sort!(collect(s.k))
 
     vars_compare = Matrix{MOI.VariableIndex}(undef, s.dimension, length(values))
     vars_compare_bin = Matrix{MOI.ConstraintIndex{MOI.VariableIndex, MOI.ZeroOne}}(undef, s.dimension, length(values))

@@ -52,7 +52,7 @@
 
     @testset "Bridge properties" begin
         @test MOIBC.concrete_bridge_type(typeof(bridge), MOI.VectorOfVariables, CP.AbsoluteValue) == typeof(bridge)
-        @test MOIB.added_constrained_variable_types(typeof(bridge)) == [(MOI.ZeroOne), (MOI.GreaterThan{T})]
+        @test MOIB.added_constrained_variable_types(typeof(bridge)) == [(MOI.ZeroOne,), (MOI.GreaterThan{T},)]
         @test MOIB.added_constraint_types(typeof(bridge)) == [
             (MOI.ScalarAffineFunction{T}, MOI.EqualTo{T}),
             (MOI.ScalarAffineFunction{T}, MOI.LessThan{T}),
@@ -137,7 +137,7 @@
 
         @test MOI.is_valid(model, bridge.con_neg_var_big_m)
         f = MOI.get(model, MOI.ConstraintFunction(), bridge.con_neg_var_big_m)
-        @test abs(f.constant) === 5 * one(T)
+        @test iszero(f.constant)
         @test length(f.terms) == 2
         t1 = f.terms[1]
         @test t1.coefficient === 5 * one(T)
@@ -145,6 +145,6 @@
         t2 = f.terms[2]
         @test t2.coefficient === one(T)
         @test t2.variable == bridge.var_neg
-        @test MOI.get(model, MOI.ConstraintSet(), bridge.con_neg_var_big_m) == MOI.LessThan(zero(T))
+        @test MOI.get(model, MOI.ConstraintSet(), bridge.con_neg_var_big_m) == MOI.LessThan(5 * one(T))
     end
 end

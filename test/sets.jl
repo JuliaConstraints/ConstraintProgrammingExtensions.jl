@@ -707,6 +707,14 @@
     end
 
     @testset "GlobalCardinality family" begin
+        optimizer = MOI.Utilities.MockOptimizer(MOI.Utilities.Model{Float64}())
+        f = MOI.VectorOfVariables([MOI.VariableIndex(1)])
+        for set_type in (CP.GlobalCardinalityFixedOpen{Int}, CP.GlobalCardinalityFixedClosed{Int},
+            CP.GlobalCardinalityVariableOpen{Int}, CP.GlobalCardinalityVariableClosed{Int})
+            @test MOI.supports_constraint(optimizer, f, set_type) ==
+                MOI.supports_constraint(optimizer, typeof(f), set_type)
+        end
+
         @testset "Constructor" begin
             for CVCT in [CP.OPEN_COUNTED_VALUES, CP.CLOSED_COUNTED_VALUES]
                 @test_throws ErrorException CP.GlobalCardinality{CP.FIXED_COUNTED_VALUES, CVCT, Int}(4, Int[], 5)

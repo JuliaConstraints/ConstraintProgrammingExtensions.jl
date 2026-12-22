@@ -37,12 +37,14 @@ function MOIBC.bridge_constraint(
     # the constrained expression (but obviously not on the binary reified 
     # variable).
     @assert CP.is_binary(model, f_scalars[1])
-    @assert CP.has_lower_bound(model, f_scalars[2])
-    @assert CP.has_upper_bound(model, f_scalars[2])
+    exact_offset = Rational{BigInt}(f_scalars[2].constant) - Rational{BigInt}(s.set.value)
+    offset = convert(T, exact_offset)
+    offset == exact_offset ||
+        throw(ArgumentError("reified equality residual is not exactly representable in $T"))
+    residual = MOI.ScalarAffineFunction(f_scalars[2].terms, offset)
+    bigm = _bounded_affine_magnitude(model, residual)
 
-    # If the reified expression is true/false, then the EqualTo constraint 
-    # must/cannot be satisfied. (If the constraint is satisfied, the reified 
-    # expression is unconstrained.)
+    # A true indicator forces a zero residual.
     if T <: Integer
         var_abs, var_abs_int = MOI.add_constrained_variable(model, MOI.Integer())
     else
@@ -55,29 +57,25 @@ function MOIBC.bridge_constraint(
         MOIU.vectorize(
             MOI.ScalarAffineFunction{T}[
                 one(T) * var_abs,
-                f_scalars[2] - s.set.value
+                residual
             ]
         ), 
         CP.AbsoluteValue()
     )
 
-    bigm = T(max(
-        abs(CP.get_upper_bound(model, f_scalars[2])), 
-        abs(CP.get_lower_bound(model, f_scalars[2]))
-    ))
-    con_bigm = MOI.add_constraint(
+    con_bigm = MOIU.normalize_and_add_constraint(
         model, 
         var_abs - bigm * (one(T) - f_scalars[1]), 
         MOI.LessThan(zero(T))
     )
 
-    # If the constraint is satisfied, constrain the reified. 
-    con_smallm = MOI.add_constraint(
+    # A false indicator requires a nonzero residual.
+    con_smallm = MOIU.normalize_and_add_constraint(
         model, 
-        if T <: Int
-            f_scalars[1] - var_abs
+        if T <: Integer
+            one(T) - f_scalars[1] - var_abs
         else
-            f_scalars[1] - var_abs / T(_REIF_EQTO_FLOAT_EPSILON)
+            one(T) - f_scalars[1] - var_abs / T(_REIF_EQTO_FLOAT_EPSILON)
         end,
         MOI.LessThan(zero(T)),
     )
@@ -93,6 +91,14 @@ function MOI.supports_constraint(
     return true
 end
 
+function MOI.delete(model::MOI.ModelLike, bridge::ReificationEqualTo2MILPBridge)
+    MOI.delete(model, bridge.con_abs)
+    MOI.delete(model, bridge.con_bigm)
+    MOI.delete(model, bridge.con_smallm)
+    MOI.delete(model, bridge.var_abs)
+    return
+end
+
 function MOIB.added_constrained_variable_types(::Type{ReificationEqualTo2MILPBridge{T}}) where {T <: Real}
     return Tuple{Type}[]
 end
@@ -104,14 +110,7 @@ end
 function MOIB.added_constraint_types(::Type{ReificationEqualTo2MILPBridge{T}}) where {T <: Real}
     return [
         (MOI.VectorAffineFunction{T}, CP.AbsoluteValue),
-        (MOI.VectorAffineFunction{T}, MOI.LessThan{T}),
-    ]
-end
-
-function MOIB.added_constraint_types(::Type{ReificationEqualTo2MILPBridge{T}}) where {T <: Integer}
-    return [
-        (MOI.VectorAffineFunction{T}, CP.AbsoluteValue),
-        (MOI.VectorAffineFunction{T}, MOI.LessThan{T}),
+        (MOI.ScalarAffineFunction{T}, MOI.LessThan{T}),
     ]
 end
 

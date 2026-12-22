@@ -11,6 +11,7 @@ const MOIB = MOI.Bridges
 const MOIBC = MOIB.Constraint
 
 include("helpers.jl")
+include("affine_composition.jl")
 include("Constraint/Constraint.jl")
 
 end

@@ -56,6 +56,13 @@ function MOI.supports_constraint(
     return true
 end
 
+function MOI.delete(model::MOI.ModelLike, bridge::Domain2MILPBridge)
+    MOI.delete(model, bridge.con_choose_one)
+    MOI.delete(model, bridge.con_value)
+    MOI.delete(model, bridge.vars)
+    return
+end
+
 function MOIB.added_constrained_variable_types(::Type{Domain2MILPBridge{T}}) where {T}
     return [(MOI.ZeroOne,)]
 end

@@ -50,8 +50,7 @@ function MOIBC.bridge_constraint(
 
     # For this formulation work, both lower and upper bounds are required on
     # the argument of the absolute value.
-    @assert CP.has_lower_bound(model, f_scalars[2])
-    @assert CP.has_upper_bound(model, f_scalars[2])
+    M = _bounded_affine_magnitude(model, f_scalars[2])
 
     # Create the variables.
     var_bin, var_bin_con = MOI.add_constrained_variable(model, MOI.ZeroOne())
@@ -59,21 +58,15 @@ function MOIBC.bridge_constraint(
     var_neg, var_neg_con = MOI.add_constrained_variable(model, MOI.GreaterThan(zero(T)))
 
     # Relate the positive and negative parts to the set variables.
-    con_original_var = MOI.add_constraint(
+    con_original_var = MOIU.normalize_and_add_constraint(
         model, 
         f_scalars[2] - var_pos + var_neg,
         MOI.EqualTo(zero(T))
     )
-    con_abs_var = MOI.add_constraint(
+    con_abs_var = MOIU.normalize_and_add_constraint(
         model, 
         f_scalars[1] - var_pos - var_neg,
         MOI.EqualTo(zero(T))
-    )
-
-    # Compute a bound on M.
-    M = max(
-        abs(CP.get_lower_bound(model, f_scalars[2])),
-        abs(CP.get_upper_bound(model, f_scalars[2])),
     )
 
     # Big-M constraints.
@@ -82,7 +75,7 @@ function MOIBC.bridge_constraint(
         var_pos - M * var_bin, 
         MOI.LessThan(zero(T))
     )
-    con_neg_var_big_m = MOI.add_constraint(
+    con_neg_var_big_m = MOIU.normalize_and_add_constraint(
         model, 
         var_neg - M * (1 - var_bin), 
         MOI.LessThan(zero(T))
@@ -102,8 +95,17 @@ function MOI.supports_constraint(
     return true
 end
 
+function MOI.delete(model::MOI.ModelLike, bridge::AbsoluteValue2MILPBridge)
+    MOI.delete(model, bridge.con_original_var)
+    MOI.delete(model, bridge.con_abs_var)
+    MOI.delete(model, bridge.con_pos_var_big_m)
+    MOI.delete(model, bridge.con_neg_var_big_m)
+    MOI.delete(model, [bridge.var_bin, bridge.var_pos, bridge.var_neg])
+    return
+end
+
 function MOIB.added_constrained_variable_types(::Type{AbsoluteValue2MILPBridge{T}}) where {T}
-    return [(MOI.ZeroOne), (MOI.GreaterThan{T})]
+    return [(MOI.ZeroOne,), (MOI.GreaterThan{T},)]
 end
 
 function MOIB.added_constraint_types(::Type{AbsoluteValue2MILPBridge{T}}) where {T}

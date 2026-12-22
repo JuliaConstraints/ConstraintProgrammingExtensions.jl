@@ -31,7 +31,7 @@ function MOIBC.bridge_constraint(
     dim = MOI.output_dimension(f)
 
     cons = MOI.ConstraintIndex{MOI.ScalarAffineFunction{T}, MOI.EqualTo{T}}[
-        MOI.add_constraint(
+        MOIU.normalize_and_add_constraint(
             model,
             f_scalars[1] - f_scalars[i],
             MOI.EqualTo(zero(T))
@@ -40,6 +40,11 @@ function MOIBC.bridge_constraint(
     ]
 
     return AllEqual2EqualToBridge(cons)
+end
+
+function MOI.delete(model::MOI.ModelLike, bridge::AllEqual2EqualToBridge)
+    MOI.delete(model, bridge.cons)
+    return
 end
 
 function MOI.supports_constraint(

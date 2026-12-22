@@ -1,3 +1,26 @@
+function _bounded_affine_magnitude(model, f::MOI.ScalarAffineFunction{T}) where {T<:Real}
+    cache = Dict{MOI.VariableIndex,Tuple{T,T}}()
+    lower = upper = Rational{BigInt}(f.constant)
+    for term in f.terms
+        iszero(term.coefficient) && continue
+        bounds = MOIU.get_bounds(model, cache, term.variable)
+        @assert bounds !== nothing && all(isfinite, bounds) "a finite lower and upper bound is required"
+        coefficient = Rational{BigInt}(term.coefficient)
+        a = coefficient * Rational{BigInt}(first(bounds))
+        b = coefficient * Rational{BigInt}(last(bounds))
+        lower += min(a, b)
+        upper += max(a, b)
+    end
+    magnitude = max(abs(lower), abs(upper))
+    rounded = convert(T, magnitude)
+    if rounded isa AbstractFloat && rounded < magnitude
+        rounded = nextfloat(rounded)
+    end
+    isfinite(rounded) && rounded >= magnitude ||
+        throw(ArgumentError("affine magnitude does not fit the bridge coefficient type $T"))
+    return rounded
+end
+
 # Potential contributions to MOI.
 
 # # --- operate_coefficient with three arguments: coefficient, 

@@ -14,6 +14,9 @@ include("Bridges/models.jl")
 
 @testset "ConstraintProgrammingExtensions" begin
     include("sets.jl")
+    include("sets_xcsp3.jl")
+    include("sets_xcsp3_core.jl")
+    include("semantic.jl")
     include("moi_traits.jl")
     include("Bridges/Bridges.jl")
     include("FlatZinc/FlatZinc.jl")

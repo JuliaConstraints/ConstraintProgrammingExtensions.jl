@@ -192,7 +192,7 @@ changes.
 Version 0.2.0
 -------------
 
-Models can be exported as FlatZinc (submodule FlatZinc), a subset of MiniZinc.
+Models can be exported as FlatZinc (submodule FlatZinc).
 
 Interface change: `Count`, `MaximumDistance`, and `MinimumDistance` become 
 consistent with `AllDifferentExceptConstant`, with the dimension before the value.
